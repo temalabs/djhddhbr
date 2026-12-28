@@ -1,59 +1,90 @@
-
-<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Latviešu C1 тренажёр</title>
-<style>:root{color-scheme:light dark}body{font:16px/1.55 system-ui;max-width:820px;margin:auto;padding:16px}button{font:inherit;padding:8px 14px;margin:4px;border-radius:8px;cursor:pointer}textarea,select,input{font:inherit;width:100%;box-sizing:border-box;padding:6px;margin:4px 0}textarea{height:260px}.box{border:1px solid #8886;border-radius:10px;padding:12px;margin:10px 0;white-space:pre-wrap}#top{position:sticky;top:0;background:Canvas;padding:6px 0;border-bottom:1px solid #8886}mark{background:#e5393555;color:inherit;border-bottom:2px solid #e53935;cursor:pointer}.ok{color:#2e9d46}.no{color:#e53935}</style>
-<div id="top"></div><main id="m"></main>
+<!doctype html><html lang="lv"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Latviešu valoda C1</title>
+<style>
+:root{color-scheme:light;--p:#6f52a3;--t:#5bc6d2;--blue:#dceaf7;--ink:#1c1b1f}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.6 Verdana,system-ui,sans-serif}main{max-width:760px;margin:auto;padding:16px}
+#top{position:sticky;top:0;background:#fff;border-bottom:3px solid var(--p);display:flex;gap:12px;align-items:center;justify-content:space-between;padding:8px 16px}#top:empty{display:none}
+button,select,input,textarea{font:inherit;color:var(--ink);background:#fff;border:1.5px solid #b9add1;border-radius:6px;padding:8px 12px}
+button{cursor:pointer;color:var(--p)}.main,.tabs .on{background:var(--p);color:#fff;border-color:var(--p)}.tabs{display:flex;gap:6px;flex-wrap:wrap}
+select{max-width:100%}p>select,.q select{width:100%}textarea,input[type=text],input[type=password],input.w{width:100%;box-sizing:border-box}
+textarea{min-height:340px;line-height:2;background:repeating-linear-gradient(#fff 0 31px,#bbb 31px 32px);background-attachment:local;border:0;padding:0 4px}
+h1,h2,h3{text-align:center;line-height:1.3}.ins{font-weight:bold}.q{margin:18px 0}label{display:block;padding:4px 0}input[type=radio]{accent-color:var(--p);margin-right:8px}
+.blue{background:var(--blue);padding:10px 14px;margin:12px 0}.big{float:left;font-size:30px;line-height:1;margin-right:8px}
+table{border-collapse:collapse;width:100%}td{border:1px solid #555;padding:8px;vertical-align:top}.ex{background:#d9d9d9}
+.two{display:flex;gap:12px;flex-wrap:wrap}.two>div{flex:1 1 240px;border:1px solid #555;padding:12px}
+.card{border:2px solid #f0627e;border-radius:36px;padding:14px 20px}.yellow{background:#fff1cc;padding:8px}
+.part{display:flex;gap:14px;align-items:center;border-bottom:1px solid #ddd;padding:14px 0}.ico{border:4px solid var(--p);border-radius:50%;width:56px;height:56px;display:grid;place-items:center;font-size:26px}.part button{margin-left:auto}
+.fb{border-left:4px solid #c62828;background:#fdecec;padding:6px 10px;font-size:14px;white-space:pre-wrap}.fb.ok{border-color:#2e7d32;background:#e9f5ea}
+mark{background:#ffd6d6;border-bottom:2px solid #c62828;cursor:pointer}details{border-bottom:1px solid #ddd;padding:6px 0}.pre{white-space:pre-wrap}
+</style><div id="top"></div><main id="m"></main>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let S={};try{S=JSON.parse(localStorage.c1||'{}')}catch{}
-const save=()=>{try{localStorage.c1=JSON.stringify(S)}catch{}};
-const NAME={reading:'Чтение',writing:'Письмо',speaking:'Говорение'},MIN={reading:50,writing:56.5};
-let part,tab=0,busy=false,rec,audio={},qi=0;
-async function api(path,body){const r=await fetch(S.url.replace(/\/$/,'')+path,{method:'POST',headers:{'content-type':'application/json','x-app-key':S.key},body:JSON.stringify(body)});const j=await r.json();if(j.error)throw Error(j.error);return j}
-function home(){part=null;$('#top').innerHTML='';$('#m').innerHTML=`<h1>Latviešu valoda C1</h1><input id="u" placeholder="URL Worker" value="${esc(S.url)}"><input id="k" type="password" placeholder="Пароль (APP_KEY)" value="${esc(S.key)}">`+Object.keys(NAME).map(p=>`<div class="box"><b>${NAME[p]}</b> <button onclick="start('${p}')">${S[p]?'Продолжить':'Начать'}</button>${S[p]?`<button onclick="start('${p}',1)">Новый вариант</button>`:''}</div>`).join('')}
-async function start(p,fresh){if($('#u')){S.url=$('#u').value.trim();S.key=$('#k').value;save()}
- if(fresh&&!confirm('Удалить текущий вариант и ответы?'))return;
- if(!S[p]||fresh){$('#m').textContent='ИИ составляет вариант…';try{const r=await api('/gen',{part:p});S[p]={v:r.data,a:{},end:MIN[p]&&Date.now()+MIN[p]*6e4};if(p=='speaking'){audio={};qi=0}save()}catch(e){alert(e.message);return home()}}
+const md=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*|`|^#+ */gm,'');
+const read=k=>{try{return JSON.parse(localStorage[k]||'{}')}catch{return{}}};
+let S=read('c1v2');S.url??=read('c1').url;S.key??=read('c1').key;S.draft??={};
+const save=()=>{try{localStorage.c1v2=JSON.stringify(S)}catch{}};
+const NAME={reading:'Lasīšana',writing:'Rakstīšana',speaking:'Runāšana'},RU={reading:'Чтение · 50 минут',writing:'Письмо · 55 + 1,5 минуты',speaking:'Говорение · без таймера'},ICO={reading:'📖',writing:'✍️',speaking:'💬'},MIN={reading:50,writing:56.5},L='ABCDEFGH';
+let part,tab=0,busy,rec,audio={},qi=0;
+async function api(path,body,retry=1){try{const r=await fetch(S.url.replace(/\/$/,'')+path,{method:'POST',headers:{'content-type':'application/json','x-app-key':S.key},body:JSON.stringify(body)});const j=JSON.parse(await r.text(),(k,v)=>typeof v=='string'&&k!='q'?v.replace(/\*|`|^#+ +/gm,''):v);if(j.error)throw Error(j.error);return j.data}catch(e){if(retry&&e instanceof TypeError)return api(path,body,0);throw e}}
+function home(){part=null;$('#top').innerHTML='';$('#m').innerHTML=`<h1>Valsts valodas prasmes pārbaude<br>C1 līmenis</h1>`+Object.keys(NAME).map(p=>`<div class="part"><span class="ico">${ICO[p]}</span><div><b>${NAME[p]}</b><br><small>${RU[p]}</small></div><button class="main" onclick="start('${p}')">${S[p]?'Продолжить':'Начать'}</button>${S[p]?`<button onclick="start('${p}',1)" title="Новый вариант">↻</button>`:''}</div>`).join('')+`<details ${S.url&&S.key?'':'open'}><summary>Настройки</summary><input type="text" placeholder="URL Worker" value="${esc(S.url)}" oninput="S.url=this.value.trim();save()"><input type="password" placeholder="Пароль" value="${esc(S.key)}" oninput="S.key=this.value;save()"></details>`}
+function shuffle(o,i){const c=o[i.answer];o.sort(()=>Math.random()-.5);return o.indexOf(c)}
+async function start(p,fresh){if(busy)return;if(fresh){if(!confirm('Удалить текущий вариант и ответы?'))return;delete S[p];delete S.draft[p];if(p=='speaking'){audio={};qi=0}}
+ if(!S[p]){busy=1;const ids=p=='reading'?[1,2,3,4]:[0],d=S.draft[p]??={},t0=Date.now();let err;
+  const show=()=>$('#m').innerHTML=`<h2>Составляю вариант…</h2><p align="center">Готово ${Object.keys(d).length} из ${ids.length} · ${(Date.now()-t0)/1000|0} с</p>`;show();const iv=setInterval(show,1000);
+  await Promise.all(ids.map(async n=>{if(d[n])return;try{const x=await api('/gen',{part:p,task:n});
+    if(n==1||n==2)x.items.forEach(i=>i.answer=shuffle(i.options,i));
+    if(n==3){const right=x.answers.map(a=>x.options[a]);x.options.sort(()=>Math.random()-.5);x.answers=right.map(r=>x.options.indexOf(r))}
+    d[n]=x;save()}catch(e){err=e.message}}));
+  clearInterval(iv);busy=0;if(err){alert('Не всё загрузилось, нажмите ещё раз.\n'+err.slice(0,400));return home()}
+  S[p]={v:p=='reading'?ids.map(n=>d[n]):d[0],a:{},end:MIN[p]&&Date.now()+MIN[p]*6e4};delete S.draft[p];save()}
  part=p;tab=0;draw()}
-function top_(){const s=S[part];let t='';if(s.end&&!s.res){const l=Math.max(0,s.end-Date.now())/1000|0;t=`⏱ ${l/60|0}:${String(l%60).padStart(2,'0')}`}
- $('#top').innerHTML=`<button onclick="home()">← Старт</button><b>${NAME[part]}</b> <span>${t}</span>`}
-setInterval(()=>{if(!part)return;top_();const s=S[part];if(s.end&&!s.res&&!busy&&Date.now()>s.end&&!s.auto){s.auto=1;submit(true)}},1000);
-const tabs=n=>n.map((x,i)=>`<button onclick="tab=${i};draw()">${i==tab?'● ':''}${x}</button>`).join('');
-function set(k,val){S[part].a[k]=val;save();const c=$('#wc');if(c)c.textContent=words(val)}
-const words=t=>(String(t||'').match(/[\p{L}\p{N}]+(?:[-’'][\p{L}]+)*/gu)||[]).length;
-function draw(){top_();const s=S[part],v=s.v;if(s.res)return result();let h='';
- if(part=='reading'){const t=v.tasks[tab];h=tabs(['1','2','3','4'])+`<h3>${esc(t.title)}</h3>${t.text?`<div class="box">${esc(t.text)}</div>`:''}`+t.items.map((q,i)=>{const k=tab+'_'+i;return`<p>${i+1}. ${esc(q.q)}<select onchange="set('${k}',this.value)"><option value="">—</option>${q.options.map((o,j)=>`<option value="${j}" ${s.a[k]===String(j)?'selected':''}>${esc(o)}</option>`).join('')}</select></p>`}).join('')}
- if(part=='writing'){h=tabs(['1','2','3']);
-  if(tab==0)h+='<h3>Pārveidojiet vārdu!</h3>'+v.t1.map((q,i)=>`<p>${i+1}. ${esc(q.q)} <b>(${esc(q.base)})</b><input value="${esc(s.a['w'+i])}" oninput="set('w${i}',this.value)"></p>`).join('');
-  else{const k='t'+(tab+1),x=v[k],min=tab==1?150:200;h+=`<div class="box">${esc(tab==1?`${x.situation}\n\nA) ${x.a}\n\nB) ${x.b}`:`${x.topic}\n\n${x.comment}`)}</div><textarea oninput="set('${k}',this.value)">${esc(s.a[k])}</textarea>Слов: <b id="wc">${words(s.a[k])}</b> / минимум ${min}`}}
- if(part=='speaking'){h=tabs(['1. Интервью','2. Карточка','3. Диаграммы']);const done=k=>audio[k]?'✅ записано ':'';
-  if(tab==0){const k='i'+qi;h+=`<h3>Вопрос ${qi+1} из ${v.interview.length}</h3><div class="box">${esc(v.interview[qi])}</div>${done(k)}${mic(k)}<br>`+v.interview.map((_,i)=>`<button onclick="qi=${i};draw()">${audio['i'+i]?'✅':''}${i+1}</button>`).join('')}
-  else h+=`<div class="box">${esc(tab==1?v.topic+'\n\n'+v.card.map((q,i)=>i+1+'. '+q).join('\n')+'\n\nПодготовка: 2 минуты':v.charts.map(c=>c.title+'\n'+c.rows.join('\n')).join('\n\n')+'\n\nApstipriniet vai noliedziet: '+v.statement+'\n\nПодготовка: 2–3 минуты')}</div>${done('c'+tab)}${mic('c'+tab)}`}
- $('#m').innerHTML=h+'<p><button onclick="submit()">💾 Сохранить и проверить</button></p>'}
-const mic=k=>`<button onclick="record('${k}')">${rec?.k==k?'⏹ Стоп и сохранить':'🎤 Записать'}</button>`;
-async function record(k){if(rec){if(rec.k==k)rec.r.stop();return}
- let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch{return alert('Нет доступа к микрофону')}
+function bar(){if(!part)return;const s=S[part];let t='';if(s.end&&!s.res){const l=Math.max(0,s.end-Date.now())/1000|0;t=`⏱ ${l/60|0}:${String(l%60).padStart(2,'0')}`}$('#top').innerHTML=`<button onclick="home()">Старт</button><b>${NAME[part]}</b><span>${t}</span>`}
+setInterval(()=>{bar();const s=S[part];if(s?.end&&!s.res&&!s.auto&&!busy&&Date.now()>s.end){s.auto=1;submit(1)}},1000);
+const tabs=n=>`<div class="tabs">${n.map((x,i)=>`<button class="${i==tab?'on':''}" onclick="tab=${i};draw();scrollTo(0,0)">${x}</button>`).join('')}</div>`;
+const set=(k,v)=>{S[part].a[k]=v;save()};
+const words=t=>(t||'').split(/\s+/).filter(x=>/[\p{L}\p{N}]/u.test(x)).length;
+const sel=(k,opts)=>`<select ${S[part].res?'disabled':''} onchange="set('${k}',this.value)"><option value="">—</option>${opts.map((o,j)=>`<option value="${j}" ${S[part].a[k]===String(j)?'selected':''}>${md(o)}</option>`).join('')}</select>`;
+const fb=(k,ans,right,why)=>{if(!S[part].res)return'';const ok=S[part].a[k]===String(ans);return`<div class="fb ${ok?'ok':''}">${ok?'✓ Верно':'✗ Правильно: '+md(right)+'\n'+md(why)}</div>`};
+function reading(v){const t=v[tab];
+ if(tab==0)return`<p class="ins">Lasiet citātus no preses materiāliem un atzīmējiet izceltajiem vārdiem atbilstošu līdzīgas nozīmes vārdu!</p>`+t.items.map((q,i)=>{const k='0_'+i;return`<div class="q"><div>${md(q.q)}</div>${q.options.map((o,j)=>`<label><input type="radio" name="${k}" ${S[part].res?'disabled':''} ${S[part].a[k]===String(j)?'checked':''} onchange="set('${k}','${j}')">${md(o)}</label>`).join('')}${fb(k,q.answer,q.options[q.answer],q.why)}</div>`}).join('');
+ if(tab==1)return`<p class="ins">Lasiet tekstu un izvēlieties pareizo atbildi uz jautājumiem!</p><h3>${md(t.title)}</h3>`+t.items.map((q,i)=>`<p class="pre">${md(q.text)}</p><div class="q"><b>• ${md(q.q)}</b>${sel('1_'+i,q.options)}${fb('1_'+i,q.answer,q.options[q.answer],q.why)}</div>`).join('');
+ if(tab==2)return`<p class="ins">Lasiet tekstu! Izvēlieties trūkstošo fragmentu (A–H)! Viens fragments ir lieks.</p><p class="pre">${md(t.text).replace(/\[(\d)\]/g,(m,n)=>sel('2_'+(n-1),[...L]))}</p><div class="blue">${t.options.map((o,i)=>`<div><b>${L[i]}</b> ${md(o)}</div>`).join('')}</div>`+(S[part].res?t.answers.map((a,i)=>`<p>${i+1}.</p>${fb('2_'+i,a,L[a]+' '+t.options[a],t.why[i])}`).join(''):'');
+ const box=i=>`<div class="blue"><span class="big">${L[i]}</span>${md(t.texts[i])}</div>`,st=(a,b)=>t.items.slice(a,b).map((q,i)=>{const k='3_'+(a+i);return`<div class="q">• ${md(q.q)}<br>${sel(k,['A','B','C','D'])}${fb(k,q.answer,L[q.answer],q.why)}</div>`}).join('');
+ return`<p class="ins">Lasiet tekstus (A–D) un izvēlieties dotajiem izteikumiem atbilstošo!</p><h3>${md(t.title)}</h3>${box(0)}${box(1)}${st(0,3)}${box(2)}${box(3)}${st(3,6)}`}
+const area=(k,min)=>`<textarea oninput="set('${k}',this.value);$('#wc').textContent=words(this.value)">${esc(S.writing.a[k])}</textarea><p>Слов: <b id="wc">${words(S.writing.a[k])}</b> / ${min}</p>`;
+const INS2=`<p class="ins">Izlasiet informāciju par diviem projektiem!<br>Iedomājieties, ka esat projektu konkursa žūrijā, bet nevarat piedalīties apspriešanā klātienē. Uzrakstiet argumentētu vērtējumu par, jūsuprāt, atbalstāmo projektu.</p><p align="right">Rakstu darba apjoms – <b>minimums 150 vārdu</b></p>`;
+const task2=v=>`<div class="two"><div>${md(v.t2.a)}</div><div>${md(v.t2.b)}</div></div>`;
+const task3=v=>`<p class="ins">Iedomājieties, ka jūs internetā izlasījāt rakstu „${md(v.t3.article)}” un komentāru par to! Turpiniet diskusiju! Uzrakstiet savu komentāru interneta forumā par šo tematu, atklājot to pēc iespējas plašāk un daudzpusīgāk!</p><p>Ievērojiet, lai rakstu darbā būtu:<br>1) ievads;<br>2) jūsu viedokļa izklāsts un tā pamatojums;<br>3) noslēgums.</p><p align="right">Rakstu darba apjoms – <b>minimums 200 vārdu</b></p><p>🙂 <b>${md(v.t3.author)}</b> <small>Šodien, 11:57</small><br>${md(v.t3.comment)}</p><p>🙂 <b>ES / Mans komentārs</b></p>`;
+function writing(v){
+ if(tab==0)return`<p class="ins">Pārveidojiet doto vārdu citas vārdšķiras vārdā un atbilstošā formā rakstiet to teikumā!</p><h3>${md(v.title)}</h3><table><tr class="ex"><td>0. ${md(v.example.q)}</td><td>${md(v.example.base)}</td></tr>${v.t1.map((q,i)=>`<tr><td>${i+1}. ${md(q.q)}<input class="w" autocapitalize="off" value="${esc(S.writing.a['w'+i])}" oninput="set('w${i}',this.value)"></td><td>${md(q.base)}</td></tr>`).join('')}</table>`;
+ return tab==1?INS2+task2(v)+area('t2',150):task3(v)+area('t3',200)}
+const mic=k=>`<p>${audio[k]?'✅ Записано ':''}<button class="main" onclick="record('${k}')">${rec?.k==k?'⏹ Стоп и сохранить':audio[k]?'🎤 Перезаписать':'🎤 Записать'}</button></p>`;
+const card=v=>`<p class="ins">Formulējiet SAVU VIEDOKLI, atbildot uz šādiem jautājumiem!</p><div class="card"><h3><i>${md(v.card.title)}</i></h3><ol>${v.card.q.map(q=>`<li>${md(q)}</li>`).join('')}</ol></div><p align="right">⏱ Sagatavošanās <b>2 minūtes</b></p>`;
+const charts=v=>`<p class="ins">Uzmanīgi aplūkojiet diagrammas un pastāstiet:<br>▸ kādu informāciju sniedz diagrammas (tematika, būtiskākie rādītāji u.c.);<br>▸ kādu kopsakarību atspoguļo abas diagrammas.</p>${v.charts.map(c=>`<h3>${md(c.title)}</h3><table>${c.rows.map(r=>`<tr><td>${md(r.label)}</td><td>${esc(r.value)}%</td></tr>`).join('')}</table>`).join('')}<p class="ins">Apstipriniet vai noliedziet apgalvojumu! Argumentējiet savu viedokli!</p><p class="yellow">${md(v.statement)}</p><p align="right"><i>Sagatavošanās laiks 2–3 minūtes</i></p>`;
+function speaking(v){if(tab==0)return`<h3>Jautājums ${qi+1} / ${v.interview.length}</h3><p>${md(v.interview[qi])}</p>${mic('i'+qi)}<div class="tabs">${v.interview.map((_,i)=>`<button class="${i==qi?'on':''}" onclick="qi=${i};draw()">${i+1}${audio['i'+i]?' ✓':''}</button>`).join('')}</div>`;return tab==1?card(v)+mic('c1'):charts(v)+mic('c2')}
+function draw(){bar();const s=S[part];if(s.res&&part!='reading')return result();
+ const score=()=>s.v.reduce((n,t,i)=>n+(t.answers??t.items.map(q=>q.answer)).filter((a,j)=>s.a[i+'_'+j]===String(a)).length,0);
+ $('#m').innerHTML=(s.res?verdict(score()):'')+tabs(part=='reading'?['1','2','3','4']:part=='writing'?['1. uzdevums','2. uzdevums','3. uzdevums']:['Intervija','Kartīte','Diagrammas'])+({reading,writing,speaking})[part](s.v)+(s.res?'':'<p><button class="main" onclick="submit()">Сохранить и проверить</button></p>')}
+async function record(k){if(rec){if(rec.k==k)rec.r.stop();return}let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch{return alert('Нет доступа к микрофону')}
  const mime=['audio/ogg;codecs=opus','audio/webm;codecs=opus','audio/mp4'].find(m=>MediaRecorder.isTypeSupported(m)),r=new MediaRecorder(st,{mimeType:mime,audioBitsPerSecond:24000}),c=[];
  r.ondataavailable=e=>c.push(e.data);r.onstop=()=>{st.getTracks().forEach(t=>t.stop());const f=new FileReader();f.onload=()=>{audio[k]={mime:mime.split(';')[0],data:f.result.split(',')[1]};rec=null;if(k[0]=='i'&&qi<S.speaking.v.interview.length-1)qi++;if(part=='speaking')draw()};f.readAsDataURL(new Blob(c))};
  rec={k,r};r.start();draw()}
 async function submit(auto){const p=part,s=S[p];if(busy||s.res)return;if(rec)return alert('Сначала остановите запись');
- let empty=p=='reading'?18+7-Object.values(s.a).filter(x=>x!=='').length:p=='writing'?7-Object.values(s.a).filter(x=>x.trim()).length:s.v.interview.length+2-Object.keys(audio).length;
- if(!auto&&!(confirm(`Без ответа: ${empty}. Проверьте ещё раз. Продолжить?`)&&confirm('Точно сдать? Изменить будет нельзя.')))return;
- if(p=='reading'){s.res=1;save();return draw()}
- busy=true;$('#m').insertAdjacentHTML('afterbegin','<p id="w">ИИ проверяет, подождите…</p>');
- try{let tasks;
-  if(p=='writing')tasks=(await api('/check',{part:p,variant:s.v,answers:s.a})).data.tasks;
-  else{tasks=[];for(const n of[1,2]){const au=Object.entries(audio).filter(([k])=>(k=='c2')==(n==2)).map(([k,a])=>({...a,label:k[0]=='i'?'вопрос: '+s.v.interview[k.slice(1)]:k=='c1'?'карточка':'диаграммы'}));
-    tasks.push(au.length?(await api('/check',{part:p,task:n,variant:s.v,audios:au})).data.tasks[0]:{n,max:n==1?9:16,total:0,criteria:[],errors:[],transcript:'Нет ответа'})}}
-  s.res=tasks;save()}catch(e){s.auto=1;alert(e.message+'\nОтветы сохранены, попробуйте ещё раз.')}
- busy=false;$('#w')?.remove();if(part==p&&s.res)draw()}
-const verdict=(n)=>`<h1 class="${n>=15?'ok':'no'}">${n>=15?'СДАЛ':'НЕ СДАЛ'} — ${n} / 25</h1>`;
-function marked(text,errors,n){let h=esc(text);errors.forEach((e,i)=>{if(e.wrong)h=h.replace(esc(e.wrong),()=>`<mark onclick="show(${n},${i})">${esc(e.wrong)}</mark>`)});return h}
-function show(n,i){const e=S[part].res[n].errors[i];$('#e'+n).innerHTML=`<div class="box"><s>${esc(e.wrong)}</s> → <b>${esc(e.right)}</b>\n${esc(e.rule)}</div>`}
-function result(){const s=S[part];
- if(part=='reading'){let sc=0,h='';s.v.tasks.forEach((t,n)=>{h+=`<h3>Задание ${n+1}</h3>`+(t.text?`<details><summary>Текст</summary><div class="box">${esc(t.text)}</div></details>`:'');t.items.forEach((q,i)=>{const a=s.a[n+'_'+i],ok=a===String(q.answer);sc+=ok;h+=`<div class="box">${ok?'✅':'❌'} ${esc(q.q)}\nВаш ответ: ${esc(q.options[a]??'—')}${ok?'':`\n<b class="ok">Правильно: ${esc(q.options[q.answer])}</b>\n${esc(q.why)}`}</div>`})});$('#m').innerHTML=verdict(sc)+h;return}
- let sum=0;const h=s.res.map((t,n)=>{const c=t.criteria||[],pts=c.reduce((a,x)=>a+ +x.score,0),total=Math.max(0,Math.min(+t.total,c.length?pts:0,t.max));sum+=total;
-  const mine=part=='writing'?(t.n==1?s.v.t1.map((_,i)=>s.a['w'+i]||'—').join('\n'):s.a['t'+t.n]):t.transcript;
-  return`<h3>Задание ${t.n}: ${total} / ${t.max}</h3><div class="box">${marked(mine||'',t.errors||[],n)}</div><div id="e${n}"></div>`+c.map(x=>`<details><summary>${x.score} / 1 — ${esc(x.name)}</summary><div class="box">${esc(x.desc)}\n\n<b>Почему:</b> ${esc(x.evidence)}\n<b>Что сделать:</b> ${esc(x.advice)}</div></details>`).join('')+`<details><summary>Все ошибки (${(t.errors||[]).length})</summary>${(t.errors||[]).map(e=>`<div class="box">${esc(e.wrong)} → <b>${esc(e.right)}</b>\n${esc(e.rule)}</div>`).join('')}</details><details><summary>Исправленный вариант</summary><div class="box">${esc(t.corrected)}</div></details>`}).join('');
- $('#m').innerHTML=verdict(sum)+h+'<p>Оценка тренировочная, комиссия может оценить иначе.</p>'}
+ const done=p=='speaking'?Object.keys(audio).length:Object.values(s.a).filter(x=>x.trim()).length,all=p=='reading'?25:p=='writing'?7:s.v.interview.length+2;
+ if(!auto&&!(confirm(`Без ответа: ${all-done}. Проверьте ещё раз. Продолжить?`)&&confirm('Точно сдать? Изменить будет нельзя.')))return;
+ if(p=='reading'){s.res=1;save();tab=0;draw();return scrollTo(0,0)}
+ busy=1;$('#m').insertAdjacentHTML('afterbegin','<h3 id="wait">ИИ проверяет, не закрывайте страницу…</h3>');scrollTo(0,0);
+ const zero=(n,max)=>({n,max,total:0,criteria:[],errors:[]});
+ const check=async(n,max,body,has)=>{if(!has)return zero(n,max);const d=await api('/check',{part:p,task:n,...body});const sum=d.criteria.reduce((a,c)=>a+(+c.score||0),0);return{...d,n,max,total:Math.max(0,Math.min(+d.total||0,sum,max))}};
+ try{if(p=='writing')s.res=await Promise.all([2,3].map(n=>{const k='t'+n;return check(n,10,{variant:s.v[k],answer:s.a[k]},s.a[k]?.trim())}));
+  else s.res=await Promise.all([1,2].map(n=>{const au=Object.entries(audio).filter(([k])=>(k=='c2')==(n==2)).sort().map(([k,a])=>({...a,label:k[0]=='i'?s.v.interview[k.slice(1)]:k=='c1'?'карточка':'диаграммы'}));return check(n,n==1?9:16,{variant:n==1?{interview:s.v.interview,card:s.v.card}:{charts:s.v.charts,statement:s.v.statement},audios:au},au.length)}));
+  save()}catch(e){alert(e.message.slice(0,400)+'\nОтветы сохранены, попробуйте ещё раз.')}
+ busy=0;$('#wait')?.remove();if(part==p&&s.res)draw()}
+const verdict=n=>`<h1 style="color:${n>=15?'#2e7d32':'#c62828'}">${n>=15?'СДАЛ':'НЕ СДАЛ'}<br><small>${n} из 25</small></h1>`;
+function show(n,i){const e=S[part].res[n].errors[i];$('#e'+n).innerHTML=`<div class="fb"><s>${esc(e.wrong)}</s> → <b>${esc(e.right)}</b>\n${md(e.rule)}</div>`}
+function result(){const s=S[part],w=part=='writing';let sum=0,h='';
+ if(w){h='<h3>Задание 1</h3>'+s.v.t1.map((q,i)=>{const mine=(s.a['w'+i]||'').trim(),ok=mine.toLowerCase()==String(q.answer).trim().toLowerCase();sum+=ok;return`<p>${i+1}. ${md(q.q)} (${md(q.base)})</p><div class="fb ${ok?'ok':''}">${ok?'✓ '+esc(mine):`✗ Ваш ответ: ${esc(mine||'—')}\nПравильно: ${esc(q.answer)}\n${md(q.why)}`}</div>`}).join('')}
+ s.res.forEach((t,n)=>{sum+=t.total;let text=esc(w?s.a['t'+t.n]:t.transcript||'Нет ответа');t.errors?.forEach((e,i)=>{if(e.wrong)text=text.replace(esc(e.wrong),()=>`<mark onclick="show(${n},${i})">${esc(e.wrong)}</mark>`)});
+  h+=`<h3>Задание ${t.n}: ${t.total} / ${t.max}</h3><details><summary>Условие</summary>${w?(t.n==2?task2(s.v):task3(s.v)):(t.n==1?card(s.v):charts(s.v))}</details><p class="pre">${text}</p><div id="e${n}"></div>`+t.criteria.map(c=>`<details><summary><b>${esc(c.score)} / 1</b> ${md(c.name)}</summary><p class="pre">${md(c.desc)}\n\nПочему: ${md(c.evidence)}\nЧто сделать: ${md(c.advice)}</p></details>`).join('')+(t.corrected?`<details><summary>Исправленный вариант</summary><p class="pre">${md(t.corrected)}</p></details>`:'')});
+ $('#m').innerHTML=verdict(sum)+h}
 home();
 </script></html>
