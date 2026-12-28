@@ -1,0 +1,6 @@
+name = "c1-trainer"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+[[kv_namespaces]]
+binding = "KV"
+id = "ВСТАВЬ_ID_KV"
